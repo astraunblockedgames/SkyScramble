@@ -3025,9 +3025,33 @@ function showBattlePass(){
 let premiumPassTickets=0;
 function showSecretCodes(){
  setMenuOverlay();$('overlay').classList.remove('lobbyOverlay');
- $('overlay').innerHTML=`<div class="modal secretCodesModal"><div class="eyebrow">ACCESO ESPECIAL</div><h1>Códigos <em>secretos</em></h1><p>Introduce un código para canjear su recompensa. Cada código solo se puede utilizar una vez en este navegador.</p><form id="secretCodeForm"><div class="profileInput"><input id="secretCodeInput" name="secretCode" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escribe tu código" aria-label="Código secreto" required></div><button class="profileSubmit" type="submit">CANJEAR CÓDIGO</button></form><div id="secretCodeResult" class="rouletteResult" aria-live="polite">Las recompensas aparecerán aquí.</div><div class="buttons"><button id="secretCodesBack" class="secondary">← VOLVER AL LOBBY</button></div></div>`;
- const input=$('secretCodeInput'),result=$('secretCodeResult');
- $('secretCodeForm').onsubmit=e=>{e.preventDefault();const code=String(input.value||'').trim().toUpperCase().replace(/\s+/g,'');const rewards={'P1NS4':1000,'J4T3K0':1000,'UM3R':1000};if(!code){result.textContent='Escribe un código primero.';return;}if(!Object.prototype.hasOwnProperty.call(rewards,code)){result.textContent='Ese código no es válido.';return;}if(redeemedSecretCodes.includes(code)){result.textContent='Este código ya ha sido canjeado en este navegador.';return;}coins+=rewards[code];redeemedSecretCodes.push(code);save();result.textContent=`¡Código canjeado! Has recibido ${rewards[code].toLocaleString('es-ES')} monedas.`;input.value='';updateHud();updateStoreWallet();};
+ $('overlay').innerHTML=`<div class="modal secretCodesModal"><div class="eyebrow">ACCESO ESPECIAL</div><h1>Códigos <em>secretos</em></h1><p>Introduce un código para canjear su recompensa. Los códigos se validan de forma segura en el servidor.</p><form id="secretCodeForm"><div class="profileInput"><input id="secretCodeInput" name="secretCode" type="text" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escribe tu código" aria-label="Código secreto" required></div><button id="secretCodeSubmit" class="profileSubmit" type="submit">CANJEAR CÓDIGO</button></form><div id="secretCodeResult" class="rouletteResult" aria-live="polite">Las recompensas aparecerán aquí.</div><div class="buttons"><button id="secretCodesBack" class="secondary">← VOLVER AL LOBBY</button></div></div>`;
+ const input=$('secretCodeInput'),result=$('secretCodeResult'),submit=$('secretCodeSubmit');
+ $('secretCodeForm').onsubmit=async e=>{
+  e.preventDefault();
+  const code=String(input.value||'').trim().toUpperCase().replace(/\s+/g,'');
+  if(!/^[A-Z0-9]{10}$/.test(code)){result.textContent='Introduce un código válido de 10 caracteres.';return;}
+  submit.disabled=true;submit.textContent='COMPROBANDO...';result.textContent='Comprobando el código...';
+  try{
+   const response=await fetch('https://code-server.perla-sky-codes.workers.dev/api/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+   const data=await response.json();
+   if(!response.ok||!data.valid){result.textContent=data.message||'Ese código no es válido o ya ha sido canjeado.';return;}
+   if(data.tier==='common'){
+    rouletteTickets=(Number(rouletteTickets)||0)+1;
+    result.textContent='¡Código canjeado! Has recibido 1 ticket de ruleta.';
+   }else if(data.tier==='epic'){
+    premiumRouletteTickets=(Number(premiumRouletteTickets)||0)+1;
+    result.textContent='¡Código canjeado! Has recibido 1 ticket de ruleta premium.';
+   }else{
+    result.textContent='El servidor ha devuelto una recompensa no reconocida. Contacta con soporte.';return;
+   }
+   save();updateHud();updateStoreWallet();input.value='';
+  }catch(error){
+   result.textContent='No se ha podido conectar con el servidor. Inténtalo de nuevo.';
+  }finally{
+   submit.disabled=false;submit.textContent='CANJEAR CÓDIGO';
+  }
+ };
  $('secretCodesBack').onclick=showLobbyMenu;setTimeout(()=>input.focus(),0);
 }
 
